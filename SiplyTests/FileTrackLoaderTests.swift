@@ -4,10 +4,19 @@ import XCTest
 final class FileTrackLoaderTests: XCTestCase {
     func testFileOutsideAppFolderIsOnDemandByName() async {
         let app = TempDir(), other = TempDir()
-        let file = other.file("03 Глава.mp3", Data("garbage".utf8))
+        let file = other.sparse("03 Глава.mp3")
         let t = await FileTrackLoader(appFolder: app.url).track(at: file)
         XCTAssertEqual(t?.download, .onDemand)
         XCTAssertEqual(t?.title, "03 Глава")
+    }
+
+    func testFileOutsideAppFolderOnDeviceIsLoaded() async throws {
+        let app = TempDir(), other = TempDir()
+        let file = other.url.appendingPathComponent("a.wav")
+        try AudioFixtures.writeWav(to: file)
+        let t = await FileTrackLoader(appFolder: app.url).track(at: file)
+        XCTAssertEqual(t?.download, .local)
+        XCTAssertGreaterThan(t?.duration ?? 0, 0)
     }
 
     func testFileInsideAppFolderIsLoaded() async throws {
@@ -27,7 +36,7 @@ final class FileTrackLoaderTests: XCTestCase {
 
     func testOnDemandPlaceholderGetsCover() async {
         let app = TempDir(), other = TempDir()
-        let file = other.file("03 Глава.mp3", Data("garbage".utf8))
+        let file = other.sparse("03 Глава.mp3")
         other.file("cover.jpg", Data([5]))
         let t = await FileTrackLoader(appFolder: app.url).track(at: file)
         XCTAssertEqual(t?.download, .onDemand)

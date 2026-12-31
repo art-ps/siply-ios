@@ -25,4 +25,14 @@ final class TempDir {
         try! FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }
+
+    /// Файл заданного размера без выделенных блоков: так выглядит нескачанная заглушка провайдера.
+    @discardableResult
+    func sparse(_ name: String, size: UInt64 = 5_000_000) -> URL {
+        let u = file(name)
+        let h = try! FileHandle(forWritingTo: u)
+        try! h.truncate(atOffset: size)
+        try! h.close()
+        return u
+    }
 }

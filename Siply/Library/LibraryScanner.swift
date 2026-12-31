@@ -97,9 +97,16 @@ enum LibraryScanner {
         return playable && !protected
     }
 
+    /// Байты файла лежат на устройстве. У нескачанной заглушки провайдера (SMB, Яндекс.Диск) выделено 0 байт.
+    /// Это stat: загрузку не запускает.
+    static func isOnDevice(_ url: URL) -> Bool {
+        ((try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0) > 0
+    }
+
     /// Все играемые треки папки с тегами, параллельно, отсортированные.
-    /// Не скачанный файл — серая строка по имени. tagsOnDemand (SMB, Яндекс.Диск): теги не читаем,
-    /// чтобы провайдер не качал файлы целиком.
+    /// Не скачанный файл — серая строка по имени. tagsOnDemand (SMB, Яндекс.Диск): теги нескачанных
+    /// заглушек не читаем, чтобы провайдер не качал файлы целиком; «На iPhone» и уже скачанные файлы
+    /// провайдера читаются сразу.
     static func tracks(in folder: URL, tagsOnDemand: Bool = false) async -> [Track] {
         let urls = audioFiles(in: folder)
         let cover = coverFile(in: folder)
@@ -113,7 +120,7 @@ enum LibraryScanner {
                         track.artwork = cover
                         return track
                     }
-                    if tagsOnDemand {
+                    if tagsOnDemand && !isOnDevice(url) {
                         var track = Track(url: url)
                         track.download = .onDemand
                         track.artwork = cover

@@ -57,10 +57,28 @@ final class LibraryScannerTests: XCTestCase {
         XCTAssertEqual(names, ["02 Good.wav"])
     }
 
-    func testTagsOnDemandSkipsMetadata() async throws {
+    func testIsOnDevice() throws {
+        let tmp = TempDir()
+        let wav = tmp.url.appendingPathComponent("a.wav")
+        try AudioFixtures.writeWav(to: wav)
+        XCTAssertTrue(LibraryScanner.isOnDevice(wav))
+        XCTAssertFalse(LibraryScanner.isOnDevice(tmp.sparse("b.mp3")))
+    }
+
+    func testTagsOnDemandReadsTagsOfFilesOnDevice() async throws {
         let tmp = TempDir()
         try AudioFixtures.writeWav(to: tmp.url.appendingPathComponent("01 A.wav"), seconds: 2)
         tmp.file("02 Bad.mp3", Data("not audio".utf8))
+        let tracks = await LibraryScanner.tracks(in: tmp.url, tagsOnDemand: true)
+        XCTAssertEqual(tracks.map { $0.url.lastPathComponent }, ["01 A.wav"])
+        XCTAssertEqual(tracks.first?.download, .local)
+        XCTAssertGreaterThan(tracks.first?.duration ?? 0, 0)
+    }
+
+    func testTagsOnDemandSkipsMetadata() async throws {
+        let tmp = TempDir()
+        tmp.sparse("01 A.mp3")
+        tmp.sparse("02 B.mp3")
         let tracks = await LibraryScanner.tracks(in: tmp.url, tagsOnDemand: true)
         XCTAssertEqual(tracks.count, 2)
         let a = try XCTUnwrap(tracks.first)
@@ -129,8 +147,8 @@ final class LibraryScannerTests: XCTestCase {
 
     func testOnDemandPlaceholdersGetCover() async throws {
         let tmp = TempDir()
-        try AudioFixtures.writeWav(to: tmp.url.appendingPathComponent("01 A.wav"))
-        try AudioFixtures.writeWav(to: tmp.url.appendingPathComponent("02 B.wav"))
+        tmp.sparse("01 A.mp3")
+        tmp.sparse("02 B.mp3")
         tmp.file("cover.jpg", Data([7, 7]))
         let tracks = await LibraryScanner.tracks(in: tmp.url, tagsOnDemand: true)
         XCTAssertEqual(tracks.count, 2)
